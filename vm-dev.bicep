@@ -2,24 +2,30 @@ param adminUsername string = 'azureuser'
 @secure()
 param adminPassword string
 
+
+param name string
+param deallocateAfter string
+
 param virtualMachines_vnet_dev_poc_001_name string = 'vnet-dev-poc-001'
 param networkInterfaces_vnet_dev_poc_001664_name string = 'vnet-dev-poc-001664'
 param virtualNetworks_vnet_germanywestcentral_1_name string = 'vnet-germanywestcentral-1'
 param networkSecurityGroups_vnet_dev_poc_001_nsg_name string = 'vnet-dev-poc-001-nsg'
 param bastionHosts_vnet_germanywestcentral_1_bastion_name string = 'vnet-germanywestcentral-1-bastion'
 
-resource networkSecurityGroups_vnet_dev_poc_001_nsg_name_resource 'Microsoft.Network/networkSecurityGroups@2025-09-01' = {
+// nsg
+resource nsg 'Microsoft.Network/networkSecurityGroups@2025-09-01' = {
   name: networkSecurityGroups_vnet_dev_poc_001_nsg_name
   location: 'germanywestcentral'
   tags: {
-    DeallocateAfter: '2026-12-14 18:35:00'
+    DeallocateAfter: deallocateAfter
   }
   properties: {
     securityRules: []
   }
 }
 
-resource virtualNetworks_vnet_germanywestcentral_1_name_resource 'Microsoft.Network/virtualNetworks@2025-09-01' = {
+// vnet
+resource vnet 'Microsoft.Network/virtualNetworks@2025-09-01' = {
   name: virtualNetworks_vnet_germanywestcentral_1_name
   location: 'germanywestcentral'
   properties: {
@@ -34,11 +40,12 @@ resource virtualNetworks_vnet_germanywestcentral_1_name_resource 'Microsoft.Netw
   }
 }
 
-resource virtualMachines_vnet_dev_poc_001_name_resource 'Microsoft.Compute/virtualMachines@2026-04-01' = {
+// vm
+resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
   name: virtualMachines_vnet_dev_poc_001_name
   location: 'germanywestcentral'
   tags: {
-    DeallocateAfter: '2026-12-14 18:35:00'
+    DeallocateAfter: deallocateAfter
   }
   zones: [
     '1'
@@ -100,7 +107,7 @@ resource virtualMachines_vnet_dev_poc_001_name_resource 'Microsoft.Compute/virtu
     networkProfile: {
       networkInterfaces: [
         {
-          id: networkInterfaces_vnet_dev_poc_001664_name_resource.id
+          id: nic.id
           properties: {
             deleteOption: 'Detach'
           }
@@ -115,7 +122,8 @@ resource virtualMachines_vnet_dev_poc_001_name_resource 'Microsoft.Compute/virtu
   }
 }
 
-resource bastionHosts_vnet_germanywestcentral_1_bastion_name_resource 'Microsoft.Network/bastionHosts@2025-09-01' = {
+// bastion
+resource bastion 'Microsoft.Network/bastionHosts@2025-09-01' = {
   name: bastionHosts_vnet_germanywestcentral_1_bastion_name
   location: 'germanywestcentral'
   sku: {
@@ -125,14 +133,15 @@ resource bastionHosts_vnet_germanywestcentral_1_bastion_name_resource 'Microsoft
     dnsName: 'omnibrain.germanywestcentral.bastionglobal.azure.com'
     scaleUnits: 2
     virtualNetwork: {
-      id: virtualNetworks_vnet_germanywestcentral_1_name_resource.id
+      id: vnet.id
     }
     ipConfigurations: []
   }
 }
 
-resource virtualNetworks_vnet_germanywestcentral_1_name_snet_germanywestcentral_1 'Microsoft.Network/virtualNetworks/subnets@2025-09-01' = {
-  parent: virtualNetworks_vnet_germanywestcentral_1_name_resource
+// subnet
+resource subnet 'Microsoft.Network/virtualNetworks/subnets@2025-09-01' = {
+  parent: vnet
   name: 'snet-germanywestcentral-1'
   properties: {
     addressPrefixes: [
@@ -144,11 +153,12 @@ resource virtualNetworks_vnet_germanywestcentral_1_name_snet_germanywestcentral_
   }
 }
 
-resource networkInterfaces_vnet_dev_poc_001664_name_resource 'Microsoft.Network/networkInterfaces@2025-09-01' = {
+// nic
+resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
   name: networkInterfaces_vnet_dev_poc_001664_name
   location: 'germanywestcentral'
   tags: {
-    DeallocateAfter: '2026-12-14 18:35:00'
+    DeallocateAfter: deallocateAfter
   }
   properties: {
     ipConfigurations: [
@@ -158,7 +168,7 @@ resource networkInterfaces_vnet_dev_poc_001664_name_resource 'Microsoft.Network/
           privateIPAddress: '172.16.0.4'
           privateIPAllocationMethod: 'Dynamic'
           subnet: {
-            id: virtualNetworks_vnet_germanywestcentral_1_name_snet_germanywestcentral_1.id
+            id: subnet.id
           }
           primary: true
           privateIPAddressVersion: 'IPv4'
@@ -172,7 +182,7 @@ resource networkInterfaces_vnet_dev_poc_001664_name_resource 'Microsoft.Network/
     enableIPForwarding: false
     disableTcpStateTracking: false
     networkSecurityGroup: {
-      id: networkSecurityGroups_vnet_dev_poc_001_nsg_name_resource.id
+      id: nsg.id
     }
     nicType: 'Standard'
     auxiliaryMode: 'None'
