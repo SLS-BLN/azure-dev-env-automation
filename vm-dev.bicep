@@ -8,9 +8,9 @@ param adminPassword string
 
 param adminUsername string = 'azureuser'
 param vmSize string = 'Standard_B2s'
-param location string = 'germanywestcentral'
 
 var computerName = 'cloud-pc'
+var location =  resourceGroup().location
 
 var vmName = 'vm-${environment}-${project}-${timestamp}'
 var nicName = replace(vmName, 'vm-', 'nic-')
