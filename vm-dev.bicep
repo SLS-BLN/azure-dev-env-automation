@@ -1,21 +1,28 @@
-param adminUsername string = 'azureuser'
+param project string
+param environment string
+param timestamp string
+param deallocateAfter string
+
 @secure()
 param adminPassword string
 
+param adminUsername string = 'azureuser'
+param vmSize string = 'Standard_B2s'
+param location string = 'germanywestcentral'
 
-param name string
-param deallocateAfter string
+var computerName = 'cloud-pc'
 
-param virtualMachines_vnet_dev_poc_001_name string = 'vnet-dev-poc-001'
-param networkInterfaces_vnet_dev_poc_001664_name string = 'vnet-dev-poc-001664'
-param virtualNetworks_vnet_germanywestcentral_1_name string = 'vnet-germanywestcentral-1'
-param networkSecurityGroups_vnet_dev_poc_001_nsg_name string = 'vnet-dev-poc-001-nsg'
-param bastionHosts_vnet_germanywestcentral_1_bastion_name string = 'vnet-germanywestcentral-1-bastion'
+var vmName = 'vm-${environment}-${project}-${timestamp}'
+var nicName = replace(vmName, 'vm-', 'nic-')
+var nsgName = replace(vmName, 'vm-', 'nsg-')
+
+var vnetName = 'vnet-${location}-1'
+var bastionName = '${vnetName}-bastion'
 
 // nsg
 resource nsg 'Microsoft.Network/networkSecurityGroups@2025-09-01' = {
-  name: networkSecurityGroups_vnet_dev_poc_001_nsg_name
-  location: 'germanywestcentral'
+  name: nsgName
+  location: location
   tags: {
     DeallocateAfter: deallocateAfter
   }
@@ -26,8 +33,8 @@ resource nsg 'Microsoft.Network/networkSecurityGroups@2025-09-01' = {
 
 // vnet
 resource vnet 'Microsoft.Network/virtualNetworks@2025-09-01' = {
-  name: virtualNetworks_vnet_germanywestcentral_1_name
-  location: 'germanywestcentral'
+  name: vnetName
+  location: location
   properties: {
     addressSpace: {
       addressPrefixes: [
@@ -42,8 +49,8 @@ resource vnet 'Microsoft.Network/virtualNetworks@2025-09-01' = {
 
 // vm
 resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
-  name: virtualMachines_vnet_dev_poc_001_name
-  location: 'germanywestcentral'
+  name: vmName
+  location: location
   tags: {
     DeallocateAfter: deallocateAfter
   }
@@ -52,7 +59,7 @@ resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
   ]
   properties: {
     hardwareProfile: {
-      vmSize: 'Standard_B2s'
+      vmSize: vmSize
     }
     additionalCapabilities: {
       hibernationEnabled: false
@@ -66,7 +73,7 @@ resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
       }
       osDisk: {
         osType: 'Windows'
-        name: '${virtualMachines_vnet_dev_poc_001_name}_OsDisk_1_0249ef9282644f658b89425990a6bb0e'
+        name: '${vmName}_OsDisk'
         createOption: 'FromImage'
         caching: 'ReadWrite'
         managedDisk: {
@@ -79,7 +86,7 @@ resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
       diskControllerType: 'SCSI'
     }
     osProfile: {
-      computerName: 'vnet-dev-poc-00'
+      computerName: computerName
       windowsConfiguration: {
         provisionVMAgent: true
         enableAutomaticUpdates: true
@@ -124,8 +131,9 @@ resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
 
 // bastion
 resource bastion 'Microsoft.Network/bastionHosts@2025-09-01' = {
-  name: bastionHosts_vnet_germanywestcentral_1_bastion_name
-  location: 'germanywestcentral'
+  name: bastionName
+  location: location
+  // Intentionally hard-coded: use the free Developer SKU for this learning and test project.
   sku: {
     name: 'Developer'
   }
@@ -155,8 +163,8 @@ resource subnet 'Microsoft.Network/virtualNetworks/subnets@2025-09-01' = {
 
 // nic
 resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
-  name: networkInterfaces_vnet_dev_poc_001664_name
-  location: 'germanywestcentral'
+  name: nicName
+  location: location
   tags: {
     DeallocateAfter: deallocateAfter
   }
@@ -165,7 +173,6 @@ resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
       {
         name: 'ipconfig1'
         properties: {
-          privateIPAddress: '172.16.0.4'
           privateIPAllocationMethod: 'Dynamic'
           subnet: {
             id: subnet.id
