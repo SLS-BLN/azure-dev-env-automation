@@ -9,7 +9,9 @@ param adminPassword string
 param adminUsername string = 'azureuser'
 param vmSize string = 'Standard_B2s'
 
-var computerName = 'cloud-pc'
+// Keep the Windows computer name within its 15-character limit.
+var computerNameBase = 'vm-${environment}-${project}'
+var computerName = take(computerNameBase, 15)
 var location =  resourceGroup().location
 
 var vmName = 'vm-${environment}-${project}-${timestamp}'
