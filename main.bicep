@@ -1,6 +1,11 @@
 targetScope='subscription'
 
 param project string
+@allowed([
+  'dev'
+  'test'
+  'prod'
+])
 param environment string
 param resourceGroupLocation string
 

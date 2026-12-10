@@ -198,3 +198,5 @@ resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
     auxiliarySku: 'None'
   }
 }
+
+// install PowerShell
