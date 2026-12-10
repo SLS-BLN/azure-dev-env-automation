@@ -1,0 +1,277 @@
+# Azure Development VM Provisioning
+
+## Overview
+
+This project provides an automated solution for provisioning temporary development environments in Microsoft Azure.
+
+The solution uses Azure Automation Accounts, Azure Template Specs, and Azure Bastion Developer to deploy a Windows Server virtual machine and supporting infrastructure on demand. Development environments are automatically deallocated after a predefined period to reduce operational costs.
+
+The project was implemented as a proof of concept for Infrastructure as Code (IaC), Azure Automation, and Modern Workplace administration.
+
+> [!NOTE]
+> The solution demonstrates how Azure-native services can be combined to automate provisioning, access management, lifecycle management, and cost control for temporary development environments.
+
+---
+
+## Solution Architecture
+
+The provisioning and lifecycle management process consists of two Template Specs and two Azure Automation runbooks. One runbook provisions development environments. The second runbook performs automated lifecycle management. It identifies and deallocates expired virtual machines across all development environments.
+
+```text
+Azure Automation Runbook
+          |
+          v
+Template Spec: Resource Group
+          |
+          v
+Resource Group
+          |
+          v
+Template Spec: Development VM
+          |
+          v
+VM + VNet + Subnet + NSG + Public IP + Bastion
+          |
+          v
+Automatic VM deallocation based on tags.
+```
+
+![alt text](image-1.png)
+*Provisioned Azure Resources*
+
+
+---
+
+## Features
+
+- Automated development VM provisioning
+- Azure Automation runbook execution
+- Managed Identity authentication
+- Azure Template Specs for versioned infrastructure deployments
+- Azure Bastion Developer for browser-based administration
+- Secure password storage using Azure Automation credentials
+- Automatic VM deallocation based on expiration tags
+- Infrastructure versioning through Template Specs
+- Centralized deployment logging
+
+## Design Decisions
+
+Several implementation approaches were considered for lifecycle management, including:
+
+- Azure Automation
+- Azure Functions
+- Azure DevOps Pipelines
+- GitHub Actions
+- Azure VM Auto-shutdown
+
+**Azure Automation** was selected because the requirement is operational rather than deployment-focused.
+
+- Deployment and lifecycle management are separated.
+- VM deallocation operates independently of application releases.
+- Native scheduling is available without additional infrastructure.
+- Managed Identities eliminate the need for secrets and service credentials.
+- New development environments are onboarded automatically through tagging.
+- A single runbook can manage any number of development VMs.
+- No modifications are required when additional environments are deployed.
+
+> [!IMPORTANT]
+> The solution uses a **tag-based** architecture. Each VM receives a `DeallocateAfter` timestamp during deployment. The lifecycle runbook evaluates this value and automatically manages expired environments across the platform.
+
+This approach allows infrastructure provisioning and lifecycle management to remain loosely coupled, scalable, and easy to maintain.
+
+---
+
+## Deployment Workflow
+
+### 1. Runbook Execution
+
+The provisioning process starts when the `Provision-VM` Azure Automation runbook is executed.
+
+### Runbook Parameters
+
+| Parameter | Required | Description |
+|------------|------------|------------|
+| ProjectName | Yes | Project identifier |
+| Environment | Yes | Deployment environment (dev, test, prod) |
+| Location | No | Azure deployment region. Defaults to germanywestcentral. |
+
+#### Example
+
+```powershell
+Start-AzAutomationRunbook `
+    -AutomationAccountName "aa-dev-automation" `
+    -ResourceGroupName "rg-dev-support" `
+    -Name "Provision-VM" `
+    -Parameters @{
+        ProjectName = "demo"
+        Environment = "dev"
+    }
+```
+
+### 2. Resource Group Deployment
+
+The runbook retrieves the latest version of the Resource Group Template Spec and deploys a dedicated resource group.
+
+### 3. VM Environment Deployment
+
+The runbook retrieves the latest version of the VM Template Spec and deploys:
+
+- Windows Server 2025 Azure Edition
+- Virtual Network
+- Subnet
+- Network Security Group
+- Public IP
+- Azure Bastion Developer
+
+![alt text](image.png)
+*Successfully Provisioned Development Environment*
+
+### 4. Automatic Lifecycle Management
+
+During provisioning, each VM receives a `DeallocateAfter` tag containing an expiration timestamp.
+
+The `Deallocate-VM` Azure Automation runbook is linked to an hourly Azure Automation schedule. During each execution, the runbook evaluates all tagged virtual machines and deallocates environments whose expiration timestamp has passed.
+
+---
+
+## Components
+
+### Automation in Azure
+
+| Component | Purpose |
+|------------|------------|
+| Automation Account | Executes provisioning and cleanup tasks |
+| Runbook | Deploys development environments |
+| Managed Identity | Authenticates against Azure resources |
+| Credential Asset | Stores the VM administrator password |
+
+### Infrastructure
+
+| Resource | Purpose |
+|------------|------------|
+| Resource Group | Environment container |
+| Virtual Machine | Development workstation |
+| Virtual Network | Private network |
+| Subnet | VM subnet |
+| Network Security Group | Network protection |
+| Public IP | Outbound internet connectivity |
+| Azure Bastion Developer | Secure browser-based access |
+
+### Template Specs
+
+Bicep templates are compiled to ARM JSON templates and published as versioned Azure Template Specs.
+
+| Template Spec | Purpose |
+|------------|------------|
+| ts-main | Resource group deployment |
+| ts-vm-dev | Development VM environment deployment |
+
+#### Template Spec Publishing
+
+Build ARM template:
+
+```bash
+az bicep build --file vm-dev.bicep --outfile build/vm-dev.json
+```
+
+Publish Template Spec:
+
+```bash
+az ts create --resource-group rg-dev-support --name ts-vm-dev --version <version> --template-file build/vm-dev.json --location germanywestcentral
+```
+
+---
+
+
+
+## Security Considerations
+
+The solution applies the following security controls:
+
+- Managed Identity authentication
+- No hardcoded Azure credentials
+- Azure Automation Credential Assets for password storage
+- Trusted Launch enabled
+- Secure Boot enabled
+- vTPM enabled
+- Access through Azure Bastion Developer
+
+---
+
+## Project Structure
+
+```text
+.
+├── build/
+│   └── vm-dev.json
+│
+├── provision-vm.ps1
+├── vm-dev.bicep
+├── README.md
+```
+
+---
+
+## Versioning
+
+Template Specs are versioned using semantic versioning.
+
+Example:
+
+```text
+1.0.0
+1.1.0
+1.1.1
+```
+
+The runbook automatically deploys the latest available Template Spec version.
+
+---
+
+## Lessons Learned
+
+Key findings from this project:
+
+- Azure Template Specs simplify infrastructure versioning.
+- Managed Identities remove the need for credential management.
+- Azure Automation is well suited for self-service infrastructure provisioning.
+- Public IP connectivity was required for unrestricted outbound internet access.
+- Azure Bastion Developer provides a cost-effective administration option for lab and learning environments.
+- Separating infrastructure deployment from lifecycle management results in a cleaner architecture.
+
+---
+
+## Future Enhancements
+
+The current solution automates VM provisioning and lifecycle management.
+
+By extending the existing architecture, the solution could evolve into a fully managed developer workspace platform.
+
+> [!TIP]
+> Microsoft Intune could extend the solution beyond provisioning and lifecycle management by adding centralized configuration, software deployment, security baselines, and compliance management.
+
+Potential enhancements include:
+
+- Microsoft Entra ID sign-in
+- Microsoft Intune integration
+- Automated device configuration
+- Automated software provisioning
+- Python installation
+- Visual Studio Code installation
+- PowerShell 7 installation
+- Security baselines
+- Compliance policies
+- User notifications
+- Inactivity-based shutdown
+- Self-service deployment portal
+
+This would enable automated provisioning, configuration, software deployment, governance, and retirement of development environments through a single Azure-native architecture.
+
+---
+
+## Author
+
+Stefan Schlicker
+
+Project created as part of Microsoft Azure and Microsoft 365 administration training.
+
