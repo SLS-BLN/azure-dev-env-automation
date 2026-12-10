@@ -20,11 +20,12 @@ var location =  resourceGroup().location
 var vmName = 'vm-${environment}-${project}-${timestamp}'
 var nicName = replace(vmName, 'vm-', 'nic-')
 var nsgName = replace(vmName, 'vm-', 'nsg-')
+var publicIpName = replace(vmName, 'vm-', 'pip-')
 
 var vnetName = 'vnet-${location}-1'
 var bastionName = '${vnetName}-bastion'
 
-// nsg
+// NSG
 resource nsg 'Microsoft.Network/networkSecurityGroups@2025-09-01' = {
   name: nsgName
   location: location
@@ -36,7 +37,7 @@ resource nsg 'Microsoft.Network/networkSecurityGroups@2025-09-01' = {
   }
 }
 
-// vnet
+// Vnet
 resource vnet 'Microsoft.Network/virtualNetworks@2025-09-01' = {
   name: vnetName
   location: location
@@ -52,7 +53,7 @@ resource vnet 'Microsoft.Network/virtualNetworks@2025-09-01' = {
   }
 }
 
-// vm
+// vVM
 resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
   name: vmName
   location: location
@@ -134,7 +135,7 @@ resource vm 'Microsoft.Compute/virtualMachines@2026-04-01' = {
   }
 }
 
-// bastion
+// Bastion
 resource bastion 'Microsoft.Network/bastionHosts@2025-09-01' = {
   name: bastionName
   location: location
@@ -152,7 +153,7 @@ resource bastion 'Microsoft.Network/bastionHosts@2025-09-01' = {
   }
 }
 
-// subnet
+// Subnet
 resource subnet 'Microsoft.Network/virtualNetworks/subnets@2025-09-01' = {
   parent: vnet
   name: 'snet-germanywestcentral-1'
@@ -166,7 +167,23 @@ resource subnet 'Microsoft.Network/virtualNetworks/subnets@2025-09-01' = {
   }
 }
 
-// nic
+// Public IP
+resource publicIp 'Microsoft.Network/publicIPAddresses@2025-09-01' = {
+  name: publicIpName
+  location: location
+  tags: {
+    DeallocateAfter: deallocateAfter
+  }
+  sku: {
+    name: 'Standard'
+  }
+  properties: {
+    publicIPAllocationMethod: 'Static'
+    publicIPAddressVersion: 'IPv4'
+  }
+}
+
+// NIC
 resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
   name: nicName
   location: location
@@ -181,6 +198,9 @@ resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
           privateIPAllocationMethod: 'Dynamic'
           subnet: {
             id: subnet.id
+          }
+          publicIPAddress: {
+            id: publicIp.id
           }
           primary: true
           privateIPAddressVersion: 'IPv4'
@@ -201,5 +221,3 @@ resource nic 'Microsoft.Network/networkInterfaces@2025-09-01' = {
     auxiliarySku: 'None'
   }
 }
-
-// install PowerShell
