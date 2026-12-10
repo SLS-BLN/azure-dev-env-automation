@@ -17,12 +17,18 @@ $vms = Get-AzVM
 foreach ($vm in $vms)
 {
     # Skip VMs without a deallocation schedule.
-    if (-not $vm.Tags.ContainsKey("DeallocateAfter"))
+    if (-not $vm.Tags -or -not $vm.Tags.ContainsKey("DeallocateAfter"))
     {
         continue
     }
 
-    $deallocateAfter = [datetime]$vm.Tags["DeallocateAfter"]
+    try {
+        $deallocateAfter = [datetime]$vm.Tags["DeallocateAfter"]
+    }
+    catch {
+        Write-Output "Invalid DeallocateAfter tag on VM: $($vm.Name)"
+        continue
+    }
 
     Write-Output "----------------------------------------"
     Write-Output "VM: $($vm.Name)"
@@ -47,3 +53,7 @@ foreach ($vm in $vms)
 
     Write-Output "----------------------------------------"
 }
+
+Write-Output "Deallocation runbook completed"
+
+
