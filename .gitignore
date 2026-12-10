@@ -1,0 +1,16 @@
+# Build artifacts
+builds/
+
+# Local deployment parameters
+*.bicepparam
+*.parameters.json
+
+# PowerShell logs
+*.log
+
+# Visual Studio Code
+.vscode/
+
+# Windows
+Thumbs.db
+Desktop.ini
