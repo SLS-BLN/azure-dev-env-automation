@@ -22,21 +22,27 @@ Connect-AzAccount -Identity | Out-Null
 $cred = Get-AutomationPSCredential -Name 'vm-dev'
 $SecurePassword = $cred.Password
 
-Write-Output "Connected to Azure"
-Write-Output "ProjectName: $ProjectName"
+Write-Output "========================================"
+Write-Output "Provision-VM Runbook"
+Write-Output "Project Name: $ProjectName"
 Write-Output "Environment: $Environment"
 Write-Output "Location: $Location"
+Write-Output "========================================"
 
 # Deploy resource group environment.
 
 # Retrieve the resource group Template Spec.
-$template = Get-AzTemplateSpec `
+$resourceGroupTemplate = Get-AzTemplateSpec `
     -ResourceGroupName "rg-dev-support" `
     -Name "ts-main"
 
-$templateSpecId = $template.Versions[0].Id
+$resourceGroupTemplateVersion = $resourceGroupTemplate.Versions |
+    Sort-Object { [version]$_.Name } -Descending |
+    Select-Object -First 1
 
-$templateParams = @{
+$resourceGroupTemplateSpecId = $resourceGroupTemplateVersion.Id
+
+$resourceGroupTemplateParams = @{
     project = $ProjectName
     environment = $Environment
     resourceGroupLocation = $Location
@@ -44,25 +50,30 @@ $templateParams = @{
 
 $ResourceGroupName = "rg-$Environment-$ProjectName"
 
-Write-Output "Deploying resource group Template Spec..."
-Write-Output "Target Resource Group: $ResourceGroupName"
-
 # Deploy the resource group at subscription scope.
 $resourceGroupDeployment = New-AzSubscriptionDeployment `
     -Name "deploy-$ProjectName-$Environment" `
     -Location $Location `
-    -TemplateSpecId $templateSpecId `
-    -TemplateParameterObject $templateParams 
+    -TemplateSpecId $resourceGroupTemplateSpecId `
+    -TemplateParameterObject $resourceGroupTemplateParams 
 
-Write-Output "Resource Group deployment completed"
+Write-Output "========================================"
+Write-Output "Resource Group Template Spec"
+Write-Output "Version: $($resourceGroupTemplateVersion.Name)"
+Write-Output "Resource Group: $ResourceGroupName"
 Write-Output "Deployment State: $($resourceGroupDeployment.ProvisioningState)"
+Write-Output "========================================"
 
 # Deploy virtual machine environment.
 $vmTemplate = Get-AzTemplateSpec `
     -ResourceGroupName "rg-dev-support" `
     -Name "ts-vm-dev"
 
-$vmTemplateSpecId = $vmTemplate.Versions[0].Id
+$vmTemplateVersion = $vmTemplate.Versions |
+    Sort-Object { [version]$_.Name } -Descending |
+    Select-Object -First 1
+
+$vmTemplateSpecId = $vmTemplateVersion.Id
 
 # Generate deployment-specific values.
 $timestamp = Get-Date -Format "yyyyMMddHHmmss"
@@ -77,8 +88,6 @@ $vmTemplateParams = @{
 }
 
 # Deploy the development VM environment at resource group scope.
-Write-Output "Deploying VM Template Spec..."
-Write-Output "Target Resource Group: $ResourceGroupName"
 
 $vmDeployment = New-AzResourceGroupDeployment `
     -Name "deploy-vm-$ProjectName-$Environment" `
@@ -86,6 +95,12 @@ $vmDeployment = New-AzResourceGroupDeployment `
     -TemplateSpecId $vmTemplateSpecId `
     -TemplateParameterObject $vmTemplateParams
 
-Write-Output "VM deployment completed"
+
+Write-Output "========================================"
+Write-Output "VM Template Spec"
+Write-Output "Version: $($vmTemplateVersion.Name)"
+Write-Output "Resource Group: $ResourceGroupName"
 Write-Output "Deployment State: $($vmDeployment.ProvisioningState)"
+Write-Output "========================================"
+
 Write-Output "Provisioning runbook completed"
