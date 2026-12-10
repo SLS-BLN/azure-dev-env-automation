@@ -1,3 +1,6 @@
+// Reusable development VM deployment template.
+// Creates a Windows Server VM including networking and Azure Bastion Developer.
+// Supports automatic deallocation through the DeallocateAfter resource tag.
 param project string
 param environment string
 param timestamp string

@@ -1,4 +1,7 @@
-targetScope='subscription'
+// Reusable resource group deployment template.
+// Creates a resource group based on project, environment and location parameters.
+// Used with New-AzSubscriptionDeployment at subscription scope.
+targetScope = 'subscription'
 
 param project string
 @allowed([

@@ -1,31 +1,49 @@
-param (
-    [Parameter(Mandatory = $true)]
-    [string] $ResourceGroupName,
+# Reusable VM deallocation runbook.
+# Deallocates virtual machines when the DeallocateAfter tag has expired.
+# Intended for Azure Automation using a managed identity.
+#
+# Use Write-Output instead of Write-Host.
+# This ensures messages are captured in Azure Automation job logs.
 
-    [Parameter(Mandatory = $true)]
-    [string] $VMName
-)
+Connect-AzAccount -Identity | Out-Null
 
-$ErrorActionPreference = 'Stop'
+$now = (Get-Date).ToUniversalTime()
 
-try {
-    $null = Disable-AzContextAutosave -Scope Process
-    $AzureContext = (Connect-AzAccount -Identity).Context
+Write-Output "Current UTC time: $now"
 
-    # Log the requested action before deallocating the VM
-    $Timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss K'
-    Write-Output "[$Timestamp] Deallocation requested for VM '$VMName' in resource group '$ResourceGroupName'."
+# Get all VMs and evaluate the DeallocateAfter tag.
+$vms = Get-AzVM
 
-    Stop-AzVM `
-        -ResourceGroupName $ResourceGroupName `
-        -Name $VMName `
-        -Force `
-        -NoWait `
-        -DefaultProfile $AzureContext
+foreach ($vm in $vms)
+{
+    # Skip VMs without a deallocation schedule.
+    if (-not $vm.Tags.ContainsKey("DeallocateAfter"))
+    {
+        continue
+    }
 
-    Write-Output "Deallocation command submitted for VM '$VMName'."
-}
-catch {
-    Write-Error "Failed to deallocate VM '$VMName' in resource group '$ResourceGroupName': $_"
-    throw
+    $deallocateAfter = [datetime]$vm.Tags["DeallocateAfter"]
+
+    Write-Output "----------------------------------------"
+    Write-Output "VM: $($vm.Name)"
+    Write-Output "DeallocateAfter: $deallocateAfter"
+
+    # Deallocate the VM when the configured runtime has expired.
+    if ($now -ge $deallocateAfter)
+    {
+        Write-Output "Deallocating VM: $($vm.Name)"
+
+        Stop-AzVM `
+            -ResourceGroupName $vm.ResourceGroupName `
+            -Name $vm.Name `
+            -Force
+
+        Write-Output "VM deallocated: $($vm.Name)"
+    }
+    else
+    {
+        Write-Output "VM still within allowed runtime"
+    }
+
+    Write-Output "----------------------------------------"
 }
