@@ -18,25 +18,32 @@ The project was implemented as a proof of concept for Infrastructure as Code (Ia
 The provisioning and lifecycle management process consists of two Template Specs and two Azure Automation runbooks. One runbook provisions development environments. The second runbook performs automated lifecycle management. It identifies and deallocates expired virtual machines across all development environments.
 
 ```text
-Azure Automation Runbook
-          |
-          v
-Template Spec: Resource Group
-          |
-          v
+Provision-VM Runbook
+        |
+        v
+Resource Group Template Spec
+        |
+        v
 Resource Group
-          |
-          v
-Template Spec: Development VM
-          |
-          v
-VM + VNet + Subnet + NSG + Public IP + Bastion
-          |
-          v
-Automatic VM deallocation based on tags.
+        |
+        v
+VM Template Spec
+        |
+        v
+VM + supporting resources
+        |
+        v
+DeallocateAfter tag
+        |
+        └──────────────┐
+                       v
+Hourly Schedule → Deallocate-VM Runbook
+                       |
+                       v
+             Deallocate expired VMs
 ```
 
-![alt text](image-1.png)
+![List of Azure resources provisioned for the virtual machine](image-1.png)
 *Provisioned Azure Resources*
 
 
@@ -126,7 +133,7 @@ The runbook retrieves the latest version of the VM Template Spec and deploys:
 The VM uses a public IP address for outbound internet connectivity, including Windows activation, updates, and general internet access. Administrative access is provided exclusively through Azure Bastion Developer. The public IP address is not used for administration.
 
 
-![alt text](image.png)
+![Screenshot of the virtual machine displayed in a web browser](image.png)
 *Successfully Provisioned Development Environment*
 
 ### 4. Automatic Lifecycle Management
@@ -135,6 +142,8 @@ During provisioning, each VM receives a `DeallocateAfter` tag containing an expi
 
 The `Deallocate-VM` Azure Automation runbook is linked to an hourly Azure Automation schedule. During each execution, the runbook evaluates all tagged virtual machines and deallocates environments whose expiration timestamp has passed.
 
+The runbook skips VMs without a `DeallocateAfter` tag and logs and skips values it cannot parse. Valid tag values are converted to UTC before comparison with the current time.
+
 ---
 
 ## Components
@@ -142,11 +151,15 @@ The `Deallocate-VM` Azure Automation runbook is linked to an hourly Azure Automa
 ### Automation in Azure
 
 | Component | Purpose |
-|------------|------------|
-| Automation Account | Executes provisioning and cleanup tasks |
-| Runbook | Deploys development environments |
+|---|---|
+| Automation Account | Executes provisioning and lifecycle management tasks |
+| `Provision-VM` runbook | Deploys development environments |
+| `Deallocate-VM` runbook | Evaluates expiration tags and deallocates expired VMs |
+| Automation Schedule | Starts the `Deallocate-VM` runbook hourly |
 | Managed Identity | Authenticates against Azure resources |
 | Credential Asset | Stores the VM administrator password |
+
+
 
 ### Infrastructure
 
@@ -162,30 +175,44 @@ The `Deallocate-VM` Azure Automation runbook is linked to an hourly Azure Automa
 
 ### Template Specs
 
-Bicep templates are compiled to ARM JSON templates and published as versioned Azure Template Specs.
+Bicep templates are maintained in VS Code, compiled to ARM JSON templates, and published as versioned Azure Template Specs. Each Bicep file maps to its generated ARM JSON template and the corresponding Template Spec.
 
-| Template Spec | Purpose |
-|------------|------------|
-| ts-main | Resource group deployment |
-| ts-vm-dev | Development VM environment deployment |
+| Bicep source | Generated ARM JSON | Template Spec | Purpose |
+|---|---|---|---|
+| `rg.bicep` | `build/rg.json` | `ts-rg` | Resource group deployment |
+| `vm-dev.bicep` | `build/vm-dev.json` | `ts-vm-dev` | Development VM environment deployment |
 
-#### Template Spec Publishing
+<br>
 
-Build ARM template:
+> [!NOTE]
+> Azure Template Specs store ARM templates in JSON. This workflow therefore builds each Bicep file into ARM JSON before publishing it as a Template Spec.
+> 
+<br>
+
+#### Build and Publish
+
+##### Build the ARM JSON templates:
 
 ```bash
+az bicep build --file rg.bicep --outfile build/rg.json
 az bicep build --file vm-dev.bicep --outfile build/vm-dev.json
 ```
 
-Publish Template Spec:
+##### Publish the Template Spec:
+
+
+```bash 
+# RG
+az ts create --resource-group rg-dev-support --name ts-rg --version <version> --template-file build/rg.json --location germanywestcentral
+```
+
 
 ```bash
+# VM
 az ts create --resource-group rg-dev-support --name ts-vm-dev --version <version> --template-file build/vm-dev.json --location germanywestcentral
 ```
 
 ---
-
-
 
 ## Security Considerations
 
@@ -205,13 +232,21 @@ The solution applies the following security controls:
 
 ```text
 .
+├── attachments/
 ├── build/
+│   ├── rg.json
 │   └── vm-dev.json
-│
+├── imports/
+│   └── vm-import-from-azure.bicep
+├── .gitignore
+├── deallocate-vm.ps1
 ├── provision-vm.ps1
-├── vm-dev.bicep
 ├── README.md
+├── rg.bicep
+└── vm-dev.bicep
 ```
+
+The `imports/` directory contains the Bicep template exported from the Azure portal while configuring a VM. It serves as a reference for developing the project’s Infrastructure as Code templates.
 
 ---
 
