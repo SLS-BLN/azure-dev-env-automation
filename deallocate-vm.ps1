@@ -23,12 +23,15 @@ foreach ($vm in $vms)
     }
 
     try {
-        $deallocateAfter = [datetime]$vm.Tags["DeallocateAfter"]
-    }
+        $deallocateAfter = [DateTimeOffset]::Parse(
+            $vm.Tags["DeallocateAfter"]
+            ).UtcDateTime
+        }
     catch {
         Write-Output "Invalid DeallocateAfter tag on VM: $($vm.Name)"
         continue
-    }
+        }
+
 
     Write-Output "----------------------------------------"
     Write-Output "VM: $($vm.Name)"

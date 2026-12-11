@@ -123,6 +123,9 @@ The runbook retrieves the latest version of the VM Template Spec and deploys:
 - Public IP
 - Azure Bastion Developer
 
+The VM uses a public IP address for outbound internet connectivity, including Windows activation, updates, and general internet access. Administrative access is provided exclusively through Azure Bastion Developer. The public IP address is not used for administration.
+
+
 ![alt text](image.png)
 *Successfully Provisioned Development Environment*
 
