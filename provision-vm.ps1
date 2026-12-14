@@ -34,7 +34,7 @@ Write-Output "========================================"
 # Retrieve the resource group Template Spec.
 $resourceGroupTemplate = Get-AzTemplateSpec `
     -ResourceGroupName "rg-dev-support" `
-    -Name "ts-main"
+    -Name "ts-rg"
 
 $resourceGroupTemplateVersion = $resourceGroupTemplate.Versions |
     Sort-Object { [version]$_.Name } -Descending |
