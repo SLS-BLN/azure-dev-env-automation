@@ -229,3 +229,6 @@ resource networkInterfaces_vnet_dev_poc_001664_name_resource 'Microsoft.Network/
     auxiliarySku: 'None'
   }
 }
+
+
+
